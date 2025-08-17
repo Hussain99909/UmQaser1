@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>جدول الخفارات اليومي</title>
+    <style>
+        /* Import Cairo font */
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+
+        /* Color palette */
+        :root {
+            --background-light: #f8f9fa;
+            --primary-blue: #0056b3;
+            --accent-teal: #17a2b8;
+            --accent-purple: #6f42c1;
+            --accent-green: #28a745;
+            --accent-orange: #fd7e14;
+            --accent-blue-light: #007bff;
+            --accent-red: #dc3545;
+            --accent-grey: #6c757d;
+            --text-dark: #212529;
+            --text-secondary: #495057;
+            --border-color: #dee2e6;
+            --card-shadow: 0 8px 25px rgba(0,0,0,0.08);
+        }
+
+        /* General styling */
+        body, html {
+            height: 100%;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--background-light);
+            font-family: 'Cairo', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+        }
+        
+        .wrapper {
+            width: 100%;
+            max-width: 800px;
+            padding: 2rem;
+            box-sizing: border-box;
+            text-align: center;
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: var(--card-shadow);
+            overflow: hidden;
+            position: relative; /* Needed for progress bar */
+        }
+
+        /* View Navigation Tabs */
+        .view-nav {
+            display: flex;
+            justify-content: center;
+            border-bottom: 2px solid var(--border-color);
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+        .view-button {
+            padding: 0.8rem 0.6rem;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            background-color: transparent;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            transform: translateY(2px);
+        }
+        .view-button.active {
+            color: var(--primary-blue);
+            border-bottom-color: var(--primary-blue);
+        }
+
+        /* Date Navigation Buttons */
+        .date-nav {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 2.5rem;
+            flex-wrap: wrap;
+        }
+        .nav-button {
+            padding: 0.5rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 700;
+            line-height: 1.4;
+            color: var(--primary-blue);
+            background-color: var(--background-light);
+            border: 2px solid var(--border-color);
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 120px;
+        }
+        .nav-button:hover {
+            background-color: #eef7ff;
+            border-color: var(--primary-blue);
+        }
+        .nav-button.active {
+            background-color: var(--primary-blue);
+            color: #ffffff;
+            border-color: var(--primary-blue);
+            box-shadow: 0 4px 15px rgba(0, 86, 179, 0.3);
+            transform: translateY(-2px);
+        }
+
+        /* Header styling */
+        .header { margin-bottom: 2rem; }
+        .header h1 {
+            font-size: clamp(1.8rem, 5vw, 2.5rem);
+            font-weight: 900;
+            color: var(--primary-blue);
+            margin: 0;
+        }
+        .header h2 {
+            font-size: clamp(1.2rem, 3vw, 1.5rem);
+            font-weight: 400;
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+        }
+
+        /* Card styling */
+        .card {
+            padding: 1.5rem 2rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            text-align: right;
+            border: 1px solid var(--border-color);
+            display: none;
+        }
+        .card.doctors-card { border-right: 6px solid var(--accent-teal); }
+        .card.radiology-card { border-right: 6px solid var(--accent-purple); }
+        .card.nurses-card { border-right: 6px solid var(--accent-green); }
+        .card.admin-card { border-right: 6px solid var(--accent-orange); }
+        .card.pharmacy-card { border-right: 6px solid var(--accent-blue-light); }
+        .card.lab-card { border-right: 6px solid var(--accent-red); }
+        .card.transport-card { border-right: 6px solid var(--accent-grey); }
+        .card.visible { display: block; }
+        
+        .card h3 {
+            font-size: clamp(1.5rem, 4vw, 1.8rem);
+            color: var(--text-dark);
+            margin-top: 0;
+            margin-bottom: 1.5rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        /* Smooth Morph Animation */
+        .card p {
+            font-size: clamp(1rem, 2.5vw, 1.2rem);
+            color: var(--text-secondary);
+            line-height: 1.8;
+            margin: 1rem 0;
+            transition: opacity 0.3s ease-out, filter 0.3s ease-out, transform 0.3s ease-out;
+            opacity: 1;
+            filter: blur(0px);
+            transform: translateX(0);
+        }
+        .content-exit {
+            opacity: 0;
+            filter: blur(5px);
+            transform: translateX(-15px);
+        }
+        .card p strong { color: var(--text-dark); }
+        .card span {
+            color: var(--primary-blue);
+            font-weight: 700;
+            background-color: #eef7ff;
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+        
+        /* Progress Bar */
+        .progress-bar-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 6px;
+            background-color: #e9ecef;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background-color: var(--primary-blue);
+        }
+        @keyframes progress-animation {
+            from { width: 0%; }
+            to { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="schedule-data" style="display: none;">
+        <table id="emergency-data"><tbody><tr><td>الجمعة</td><td>8/1</td><td>مخلد يوسف</td><td>محمد فاضل</td></tr><tr><td>السبت</td><td>8/2</td><td>علي وسام</td><td>مجتبى جبار</td></tr><tr><td>الاحد</td><td>8/3</td><td>محمد فاضل</td><td>مخلد يوسف</td></tr><tr><td>الاثنين</td><td>8/4</td><td>علي وسام</td><td>مجتبى جبار</td></tr><tr><td>الثلاثاء</td><td>8/5</td><td>مخلد يوسف</td><td>محمد فاضل</td></tr><tr><td>الأربعاء</td><td>8/6</td><td>علي وسام</td><td>مجتبى جبار</td></tr><tr><td>الخميس</td><td>8/7</td><td>علي وسام</td><td>مجتبى جبار</td></tr><tr><td>الجمعة</td><td>8/8</td><td>محمد فاضل</td><td>مخلد يوسف</td></tr><tr><td>السبت</td><td>8/9</td><td>محمد فاضل</td><td>مخلد يوسف</td></tr><tr><td>الاحد</td><td>8/10</td><td>علي وسام</td><td>مجتبى جبار</td></tr><tr><td>الاثنين</td><td>8/11</td><td>علي وسام</td><td>مجتبى جبار</td></tr><tr><td>الثلاثاء</td><td>8/12</td><td>مخلد يوسف</td><td>محمد فاضل</td></tr><tr><td>الأربعاء</td><td>8/13</td><td>مخلد يوسف</td><td>محمد فاضل</td></tr><tr><td>الخميس</td><td>8/14</td><td>علي وسام</td><td>مجتبى جبار</td></tr><tr><td>الجمعة</td><td>8/15</td><td>علي وسام</td><td>مجتبى جبار</td></tr><tr><td>السبت</td><td>8/16</td><td>محمد فاضل</td><td>مخلد يوسف</td></tr><tr><td>الاحد</td><td>8/17</td><td>محمد فاضل</td><td>مخلد يوسف</td></tr><tr><td>الاثنين</td><td>8/18</td><td>علي وسام</td><td>مجتبى جبار</td></tr><tr><td>الثلاثاء</td><td>8/19</td><td>علي وسام</td><td>مجتبى جبار</td></tr><tr><td>الأربعاء</td><td>8/20</td><td>محمد فاضل</td><td>مخلد يوسف</td></tr><tr><td>الخميس</td><td>8/21</td><td>شهد حيدر</td><td>مثنى صالح</td></tr><tr><td>الجمعة</td><td>8/22</td><td>شهد حيدر</td><td>مثنى صالح</td></tr><tr><td>السبت</td><td>8/23</td><td>شهد حيدر</td><td>مثنى صالح</td></tr><tr><td>الاحد</td><td>8/24</td><td>شهد حيدر</td><td>مثنى صالح</td></tr><tr><td>الاثنين</td><td>8/25</td><td>شهد حيدر</td><td>مثنى صالح</td></tr><tr><td>الثلاثاء</td><td>8/26</td><td>شهد حيدر</td><td>مثنى صالح</td></tr><tr><td>الأربعاء</td><td>8/27</td><td>شهد حيدر</td><td>مثنى صالح</td></tr><tr><td>الخميس</td><td>8/28</td><td>شهد حيدر</td><td>مثنى صالح</td></tr><tr><td>الجمعة</td><td>8/29</td><td>شهد حيدر</td><td>مثنى صالح</td></tr><tr><td>السبت</td><td>8/30</td><td>شهد حيدر</td><td>مثنى صالح</td></tr><tr><td>الاحد</td><td>8/31</td><td>علي وسام</td><td>مجتبى جبار</td></tr></tbody></table>
+        <table id="radiology-data"><tbody><tr><td>الجمعة</td><td>8/1</td><td>ممرض فني / ماجد موسى سالم</td><td>ممرض فني / ماجد موسى سالم</td><td>ممرض فني / ماجد موسى سالم</td></tr><tr><td>السبت</td><td>8/2</td><td>م طبي عبد الله نجم عبد الله</td><td>م طبي عبد الله نجم عبد الله</td><td>م طبي عبد الله نجم عبد الله</td></tr><tr><td>الاحد</td><td>8/3</td><td>م طبي لؤي حسن لفتة</td><td>ممرض ماهر / ستار جابر عبود</td><td>ممرض ماهر / ستار جابر عبود</td></tr><tr><td>الاثنين</td><td>8/4</td><td>ممرض ماهر / ستار جابر عبود</td><td>ممرض ماهر / ستار جابر عبود</td><td>ممرض ماهر / ستار جابر عبود</td></tr><tr><td>الثلاثاء</td><td>8/5</td><td>م طبي لؤي حسن لفتة</td><td>ممرض فني / كريم سالم حمزة</td><td>ممرض فني / كريم سالم حمزة</td></tr><tr><td>الاربعاء</td><td>8/6</td><td>م طبي لؤي حسن لفتة</td><td>ممرض فني / ماجد موسى سالم</td><td>ممرض فني / ماجد موسى سالم</td></tr><tr><td>الخميس</td><td>8/7</td><td>م طبي لؤي حسن لفتة</td><td>ممرض ماهر / ستار جابر عبود</td><td>ممرض ماهر / ستار جابر عبود</td></tr><tr><td>الجمعة</td><td>8/8</td><td>م طبي لؤي حسن لفتة</td><td>ممرض فني / كريم سالم حمزة</td><td>ممرض فني / كريم سالم حمزة</td></tr><tr><td>السبت</td><td>8/9</td><td>ممرض فني / ماجد موسى سالم</td><td>ممرض فني / ماجد موسى سالم</td><td>ممرض فني / ماجد موسى سالم</td></tr><tr><td>الاحد</td><td>8/10</td><td>م طبي عبد الله نجم عبد الله</td><td>م طبي عبد الله نجم عبد الله</td><td>م طبي عبد الله نجم عبد الله</td></tr><tr><td>الاثنين</td><td>8/11</td><td>م طبي لؤي حسن لفتة</td><td>ممرض ماهر / ستار جابر عبود</td><td>ممرض ماهر / ستار جابر عبود</td></tr><tr><td>الثلاثاء</td><td>8/12</td><td>ممرض فني / كريم سالم حمزة</td><td>ممرض فني / كريم سالم حمزة</td><td>ممرض فني / كريم سالم حمزة</td></tr><tr><td>الاربعاء</td><td>8/13</td><td>م طبي لؤي حسن لفتة</td><td>ممرض فني / ماجد موسى سالم</td><td>ممرض فني / ماجد موسى سالم</td></tr><tr><td>الخميس</td><td>8/14</td><td>م طبي لؤي حسن لفتة</td><td>م طبي عبد الله نجم عبد الله</td><td>م طبي عبد الله نجم عبد الله</td></tr><tr><td>الجمعة</td><td>8/15</td><td>ممرض ماهر / ستار جابر عبود</td><td>ممرض ماهر / ستار جابر عبود</td><td>ممرض ماهر / ستار جابر عبود</td></tr><tr><td>السبت</td><td>8/16</td><td>م طبي لؤي حسن لفتة</td><td>ممرض فني / كريم سالم حمزة</td><td>ممرض فني / كريم سالم حمزة</td></tr><tr><td>الاحد</td><td>8/17</td><td>م.طبي/ لؤي حسن لفتة</td><td>ممرض فني / ماجد موسى سالم</td><td>ممرض فني / ماجد موسى سالم</td></tr><tr><td>الاثنين</td><td>8/18</td><td>م.طبي/ لؤي حسن لفتة</td><td>م.طبي/ عبد الله نجم عبد الله</td><td>م.طبي/ عبد الله نجم عبد الله</td></tr><tr><td>الثلاثاء</td><td>8/19</td><td>م.طبي/ لؤي حسن لفتة</td><td>ممرض ماهر / ستار جابر عبود</td><td>ممرض ماهر / ستار جابر عبود</td></tr><tr><td>الاربعاء</td><td>8/20</td><td>م.طبي/ لؤي حسن لفتة</td><td>ممرض فني / كريم سالم حمزة</td><td>ممرض فني / كريم سالم حمزة</td></tr><tr><td>الخميس</td><td>8/21</td><td>م.طبي/ لؤي حسن لفتة</td><td>ممرض فني / ماجد موسى سالم</td><td>ممرض فني / ماجد موسى سالم</td></tr><tr><td>الجمعة</td><td>8/22</td><td>ممرض ماهر / ستار جابر عبود</td><td>م.طبي/ عبد الله نجم عبد الله</td><td>م.طبي/ عبد الله نجم عبد الله</td></tr><tr><td>السبت</td><td>8/23</td><td>ممرض فني / كريم سالم حمزة</td><td>ممرض ماهر / ستار جابر عبود</td><td>ممرض ماهر / ستار جابر عبود</td></tr><tr><td>الاحد</td><td>8/24</td><td>م.طبي/ لؤي حسن لفتة</td><td>ممرض فني / كريم سالم حمزة</td><td>ممرض فني / كريم سالم حمزة</td></tr><tr><td>الاثنين</td><td>8/25</td><td>م.طبي/ لؤي حسن لفتة</td><td>ممرض فني / ماجد موسى سالم</td><td>ممرض فني / ماجد موسى سالم</td></tr><tr><td>الثلاثاء</td><td>8/26</td><td>م.طبي/ لؤي حسن لفتة</td><td>م.طبي/ عبد الله نجم عبد الله</td><td>م.طبي/ عبد الله نجم عبد الله</td></tr><tr><td>الاربعاء</td><td>8/27</td><td>م.طبي/ لؤي حسن لفتة</td><td>ممرض ماهر / ستار جابر عبود</td><td>ممرض ماهر / ستار جابر عبود</td></tr><tr><td>الخميس</td><td>8/28</td><td>م.طبي/ لؤي حسن لفتة</td><td>ممرض فني / كريم سالم حمزة</td><td>ممرض فني / كريم سالم حمزة</td></tr><tr><td>الجمعة</td><td>8/29</td><td>ممرض ماهر / ماجد موسى سالم</td><td>ممرض ماهر / ماجد موسى سالم</td><td>ممرض ماهر / ماجد موسى سالم</td></tr><tr><td>السبت</td><td>8/30</td><td>م.طبي/ عبد الله نجم عبد الله</td><td>م.طبي/ عبد الله نجم عبد الله</td><td>م.طبي/ عبد الله نجم عبد الله</td></tr><tr><td>الاحد</td><td>8/31</td><td>م. طبي لؤي حسن لفتة</td><td>ممرض ماهر / ستار جابر عبود</td><td>ممرض ماهر / ستار جابر عبود</td></tr></tbody></table>
+        <table id="nurses-data"><tbody><tr><td>الاحد</td><td>8/17</td><td>خلف شايع حيدر + ثائر عبدالكريم سويد - مريم محمد جليم & ولاء حميد حسن</td><td>حيدر قاسم محمد + محمد صبيح حنون + محمد طالب حسين - فاطمة حسن علي، صفاء فهد محمود</td><td>حيدر قاسم محمد + محمد صبيح حنون + محمد طالب حسين</td></tr><tr><td>الاثنين</td><td>8/18</td><td>خلف شايع حيدر + ثائر عبدالكريم سويد - مريم محمد جليم & ولاء حميد حسن</td><td>صدام اسماعيل حسن + كاظم نعيم ياسين + صادق عيد عكار - نهاد فيصل & رحمة جاسم سعيد</td><td>حسنين شهيد صالح + سعد خلف جبر + باسم حسن سبع</td></tr><tr><td>الثلاثاء</td><td>8/19</td><td>خلف شايع حيدر + ثائر عبدالكريم سويد - مريم محمد جليم & ولاء حميد حسن</td><td>محمد عبدالجليل سابط + عبدالرحمن عباس عودة + وسام صلاح ناصر - نضمية محمد & آمنة الطيف جوني</td><td>سحر عبد الرزاق & ميسون عبد الجبار + ضرغام جبر</td></tr><tr><td>الاربعاء</td><td>8/20</td><td>خلف شايع حيدر + ثائر عبدالكريم سويد - مريم محمد جليم & ولاء حميد حسن</td><td>حيدر قاسم محمد + محمد صبيح حنون + محمد طالب حسين - نضمية محمد & آمنة الطيف جوني</td><td>حيدر قاسم محمد + محمد صبيح حنون + محمد طالب حسين</td></tr><tr><td>الخميس</td><td>8/21</td><td>خلف شايع حيدر + ثائر عبدالكريم سويد - مريم محمد جليم & ولاء حميد حسن</td><td>صدام اسماعيل حسن + كاظم نعيم ياسين + صادق عيد عكار - فاطمة حسن علي & صفاء فهد محمود</td><td>حسنين شهيد صالح + سعد خلف جبر + باسم حسن سبع</td></tr><tr><td>الاحد</td><td>8/24</td><td>خلف شايع حيدر + ثائر عبدالكريم سويد - مريم محمد جليم & ولاء حميد حسن</td><td>محمد عبدالجليل سابط + عبدالرحمن عباس عودة + وسام صلاح ناصر - نضمية محمد & آمنة الطيف جوني</td><td>حيدر قاسم محمد + محمد صبيح حنون + محمد طالب حسين</td></tr><tr><td>الاثنين</td><td>8/25</td><td>خلف شايع حيدر + ثائر عبدالكريم سويد - مريم محمد جليم & ولاء حميد حسن</td><td>صدام اسماعيل حسن + كاظم نعيم ياسين + صادق عيد عكار - نضمية محمد & آمنة الطيف جوني</td><td>سحر عبد الرزاق & ميسون عبد الجبار + ضرغام جبر</td></tr><tr><td>الثلاثاء</td><td>8/26</td><td>خلف شايع حيدر + ثائر عبدالكريم سويد - مريم محمد جليم & ولاء حميد حسن</td><td>حسنين شهيد صالح + سعد خلف جبر + باسم حسن سبع - نهاد فيصل & رحمة جاسم سعيد</td><td>محمد عبدالجليل سابط + عبدالرحمن عباس عودة + وسام صلاح ناصر</td></tr><tr><td>الاربعاء</td><td>8/27</td><td>خلف شايع حيدر + ثائر عبدالكريم سويد - مريم محمد جليم & ولاء حميد حسن</td><td>حيدر قاسم محمد + محمد صبيح حنون + محمد طالب حسين - فاطمة حسن علي & صفاء فهد محمود</td><td>صدام اسماعيل حسن + كاظم نعيم ياسين + صادق عيد عكار</td></tr><tr><td>الخميس</td><td>8/28</td><td>خلف شايع حيدر + ثائر عبدالكريم سويد - مريم محمد جليم & ولاء حميد حسن</td><td>محمد عبدالجليل سابط + عبدالرحمن عباس عودة + وسام صلاح ناصر - نضمية محمد & آمنة الطيف جوني</td><td>نهاد فيصل & رحمة جاسم سعيد</td></tr><tr><td>الاحد</td><td>8/31</td><td>خلف شايع حيدر + ثائر عبدالكريم سويد - مريم محمد جليم & ولاء حميد حسن</td><td>سحر عبد الرزاق & ميسون عبد الجبار + ضرغام جبر</td><td>محمد عبدالجليل سابط + عبدالرحمن عباس عودة + وسام صلاح ناصر</td></tr></tbody></table>
+        <table id="admin-data"><tbody><tr><td>الجمعة</td><td>8/1</td><td>كرار كاظم مردان</td><td>مهندس بيئة</td><td>07707343462</td></tr><tr><td>السبت</td><td>8/2</td><td>وائل سمير كاظم</td><td>كاتب</td><td>07701238163</td></tr><tr><td>الاحد</td><td>8/3</td><td>سمير ناجي عبدالأمير</td><td>م. ملاحظ</td><td>07705694691</td></tr><tr><td>الاثنين</td><td>8/4</td><td>أثير صادق قاسم</td><td>ملاحظ فني</td><td>07701237328</td></tr><tr><td>الثلاثاء</td><td>8/5</td><td>كرار كاظم مردان</td><td>مهندس بيئة</td><td>07707343462</td></tr><tr><td>الاربعاء</td><td>8/6</td><td>وائل سمير كاظم</td><td>كاتب</td><td>07701238163</td></tr><tr><td>الخميس</td><td>8/7</td><td>سمير ناجي عبدالأمير</td><td>م. ملاحظ</td><td>07705694691</td></tr><tr><td>الجمعة</td><td>8/8</td><td>أثير صادق قاسم</td><td>ملاحظ فني</td><td>07701237328</td></tr><tr><td>السبت</td><td>8/9</td><td>كرار كاظم مردان</td><td>مهندس بيئة</td><td>07707343462</td></tr><tr><td>الاحد</td><td>8/10</td><td>وائل سمير كاظم</td><td>كاتب</td><td>07701238163</td></tr><tr><td>الاثنين</td><td>8/11</td><td>سمير ناجي عبدالأمير</td><td>م. ملاحظ</td><td>07705694691</td></tr><tr><td>الثلاثاء</td><td>8/12</td><td>أثير صادق قاسم</td><td>ملاحظ فني</td><td>07701237328</td></tr><tr><td>الاربعاء</td><td>8/13</td><td>كرار كاظم مردان</td><td>مهندس بيئة</td><td>07707343462</td></tr><tr><td>الخميس</td><td>8/14</td><td>وائل سمير كاظم</td><td>كاتب</td><td>07701238163</td></tr><tr><td>الجمعة</td><td>8/15</td><td>سمير ناجي عبدالأمير</td><td>م. ملاحظ</td><td>07705694691</td></tr><tr><td>السبت</td><td>8/16</td><td>أثير صادق قاسم</td><td>ملاحظ فني</td><td>07701237328</td></tr><tr><td>الاحد</td><td>8/17</td><td>كرار كاظم مردان</td><td>مهندس بيئة</td><td>07707343462</td></tr><tr><td>الاثنين</td><td>8/18</td><td>وائل سمير كاظم</td><td>كاتب</td><td>07701238163</td></tr><tr><td>الثلاثاء</td><td>8/19</td><td>سمير ناجي عبدالأمير</td><td>م. ملاحظ</td><td>07705694691</td></tr><tr><td>الاربعاء</td><td>8/20</td><td>أثير صادق قاسم</td><td>ملاحظ فني</td><td>07701237328</td></tr><tr><td>الخميس</td><td>8/21</td><td>كرار كاظم مردان</td><td>مهندس بيئة</td><td>07707343462</td></tr><tr><td>الجمعة</td><td>8/22</td><td>وائل سمير كاظم</td><td>كاتب</td><td>07701238163</td></tr><tr><td>السبت</td><td>8/23</td><td>سمير ناجي عبدالأمير</td><td>م. ملاحظ</td><td>07705694691</td></tr><tr><td>الاحد</td><td>8/24</td><td>أثير صادق قاسم</td><td>ملاحظ فني</td><td>07701237328</td></tr><tr><td>الاثنين</td><td>8/25</td><td>كرار كاظم مردان</td><td>مهندس بيئة</td><td>07707343462</td></tr><tr><td>الثلاثاء</td><td>8/26</td><td>وائل سمير كاظم</td><td>كاتب</td><td>07701238163</td></tr><tr><td>الاربعاء</td><td>8/27</td><td>سمير ناجي عبدالأمير</td><td>م. ملاحظ</td><td>07705694691</td></tr><tr><td>الخميس</td><td>8/28</td><td>أثير صادق قاسم</td><td>ملاحظ فني</td><td>07701237328</td></tr><tr><td>الجمعة</td><td>8/29</td><td>كرار كاظم مردان</td><td>مهندس بيئة</td><td>07707343462</td></tr><tr><td>السبت</td><td>8/30</td><td>وائل سمير كاظم</td><td>كاتب</td><td>07701238163</td></tr><tr><td>الاحد</td><td>8/31</td><td>سمير ناجي عبدالأمير</td><td>م. ملاحظ</td><td>07705694691</td></tr></tbody></table>
+        <table id="pharmacy-data"><tbody><tr><td>الأحد</td><td>8/17</td><td>خديجة تقي + دلال محمود + كرار جاسم + فرح عائد + ام البنين+دنيا ضياء</td><td>كرار جاسم + فرح عائد</td><td>علاء عطشان + عبد الحسن علي</td></tr><tr><td>الاثنين</td><td>8/18</td><td>خديجة تقي + دلال محمود + عبد الغفار كامل + دنيا ضياء+ام البنين</td><td>عبد الغفار كامل + دنيا ضياء</td><td>مصطفى حسين</td></tr><tr><td>الثلاثاء</td><td>8/19</td><td>خديجة تقي + دلال محمود + كرار جاسم + دنيا ضياء+ام البنين</td><td>كرار جاسم + دنيا ضياء</td><td>مصطفى حسين + عبدالحسن علي</td></tr><tr><td>الأربعاء</td><td>8/20</td><td>خديجة تقي + دلال محمود + عبد الغفار كامل + فرح عائد+ام البنين</td><td>عبد الغفار كامل + فرح عائد</td><td>علاء عطشان</td></tr><tr><td>الخميس</td><td>8/21</td><td>خديجة تقي + دلال محمود + ام البنين+عبدالغفار كامل</td><td>عبدالغفار كامل + زهراء شمس الدين</td><td>قاسم عبدالصمد</td></tr><tr><td>الجمعة</td><td>8/22</td><td>بتول شمس الدين + زهراء شمس الدين</td><td>بتول شمس الدين + زهراء شمس الدين</td><td>قاسم عبدالصمد</td></tr><tr><td>السبت</td><td>8/23</td><td>زهراء شمس الدين + بتول شمس الدين</td><td>بتول شمس الدين + زهراء شمس الدين</td><td>علاء عطشان + عبد الحسن علي</td></tr><tr><td>الأحد</td><td>8/24</td><td>خديجة تقي + دلال محمود + كرار جاسم +فرح عائد +ام البنين</td><td>كرار جاسم + فرح عائد</td><td>مصطفى حسين</td></tr><tr><td>الاثنين</td><td>8/25</td><td>خديجة تقي + دلال محمود + عبد الغفار كامل + دنيا ضياء+ام البنين</td><td>عبد الغفار كامل + دنيا ضياء</td><td>مصطفى حسين</td></tr><tr><td>الثلاثاء</td><td>8/26</td><td>خديجة تقي + دلال محمود + كرار جاسم + دنيا ضياء+ام البنين</td><td>كرار جاسم + دنيا ضياء</td><td>علاء عطشان</td></tr><tr><td>الأربعاء</td><td>8/27</td><td>خديجة تقي + دلال محمود + عبد الغفار كامل + فرح عائد</td><td>عبد الغفار كامل + فرح عائد</td><td>قاسم عبدالصمد+ عبدالحسن علي</td></tr><tr><td>الخميس</td><td>8/28</td><td>خديجة تقي + دلال محمود + ام البنين+دنيا ضياء</td><td>كرار جاسم + عبدالغفار كامل</td><td>قاسم عبدالصمد</td></tr><tr><td>الجمعة</td><td>8/29</td><td>بتول شمس الدين + زهراء شمس الدين</td><td>بتول شمس الدين + زهراء شمس الدين</td><td>علاء عطشان</td></tr><tr><td>السبت</td><td>8/30</td><td>خديجة تقي + بتول شمس الدين + زهراء شمس الدين</td><td>بتول شمس الدين + زهراء شمس الدين</td><td>مصطفى حسين</td></tr><tr><td>الأحد</td><td>8/31</td><td>خديجة تقي + دلال محمود + كرار جاسم + فرح عائد + ام البنين+دنيا</td><td>غير واضح</td><td>مصطفى حسين</td></tr></tbody></table>
+        <table id="lab-data"><tbody><tr><td>الجمعة</td><td>1/8</td><td>م.مختبر/ زينب شمس الدين عبدالله</td><td>م.مختبر/ زينب شمس الدين عبدالله</td><td>م.مختبر/ محمد عبد الزهرة مطشر</td></tr><tr><td>السبت</td><td>2/8</td><td>م.مختبر/ زينب شمس الدين عبدالله</td><td>م.مختبر/ زينب شمس الدين عبدالله</td><td>تقني طبي/اعلي سعد عزيز</td></tr><tr><td>الاحد</td><td>3/8</td><td>م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ محمد عبد الزهرة مطشر</td></tr><tr><td>الاثنين</td><td>4/8</td><td>م.مختبر/ زهراء عادل غانم, م.مختبر/ باسم نجيل</td><td>م.مختبر/ زهراء عادل غانم, م.مختبر/ باسم نجيل</td><td>تقني طبي/ علاء كاظم مكلف</td></tr><tr><td>الثلاثاء</td><td>5/8</td><td>م.مختبر/ زهراء عادل غانم</td><td>م.مختبر/ زهراء عادل غانم</td><td>تقني طبي/ علاء كاظم مكلف</td></tr><tr><td>الاربعاء</td><td>6/8</td><td>م.مختبر/ زهراء عادل غانم</td><td>م.مختبر/ زهراء عادل غانم</td><td>م.مختبر/ محمد عبد الزهرة مطشر</td></tr><tr><td>الخميس</td><td>7/8</td><td>م.مختبر/ باسم نجيل</td><td>م.مختبر/ باسم نجيل</td><td>تقني طبي/اعلي سعد عزيز</td></tr><tr><td>الجمعة</td><td>8/8</td><td>م.مختبر/ زينب شمس الدين عبدالله</td><td>م.مختبر/ زينب شمس الدين عبدالله</td><td>تقني طبي/اعلي سعد عزيز</td></tr><tr><td>السبت</td><td>9/8</td><td>م.مختبر/ زينب شمس الدين عبدالله</td><td>م.مختبر/ زينب شمس الدين عبدالله</td><td>م.مختبر/ محمد عبد الزهرة مطشر</td></tr><tr><td>الاحد</td><td>10/8</td><td>م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ زينب محمد سالم</td><td>تقني طبي/اعلي سعد عزيز</td></tr><tr><td>الاثنين</td><td>11/8</td><td>م.مختبر/ زهراء عادل غانم, م.مختبر/ باسم نجيل</td><td>م.مختبر/ باسم نجيل</td><td>تقني طبي/ علاء كاظم مكلف</td></tr><tr><td>الثلاثاء</td><td>12/8</td><td>م.مختبر/ زهراء عادل غانم</td><td>م.مختبر/ زهراء عادل غانم</td><td>م.مختبر/ محمد عبد الزهرة مطشر</td></tr><tr><td>الاربعاء</td><td>8/13</td><td>م.مختبر/ زهراء عادل غانم, م.مختبر/ باسم نجيل</td><td>م.مختبر/ زهراء عادل غانم, ملاحظة وجود تدوير بينهم</td><td>تقني طبي/ علاء كاظم مكلف</td></tr><tr><td>الخميس</td><td>8/14</td><td>م.مختبر/ باسم نجيل</td><td>م.مختبر/ باسم نجيل</td><td>تقني طبي/ علاء كاظم مكلف</td></tr><tr><td>الجمعة</td><td>8/15</td><td>م.مختبر/ زينب شمس الدين عبدالله م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ زينب شمس الدين عبدالله م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ محمد عبد الزهرة مطشر</td></tr><tr><td>السبت</td><td>8/16</td><td>م.مختبر/ زينب شمس الدين عبدالله م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ زينب شمس الدين عبدالله م.مختبر/ زينب محمد سالم</td><td>تقني طبي/اعلي سعد عزيز</td></tr><tr><td>الاحد</td><td>8/17</td><td>م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ زينب محمد سالم</td><td>تقني طبي/ علاء كاظم مكلف</td></tr><tr><td>الاثنين</td><td>8/18</td><td>م.مختبر/ زهراء عادل غانم, م.مختبر/ باسم نجيل</td><td>م.مختبر/ باسم نجيل</td><td>م.مختبر/ محمد عبد الزهرة مطشر</td></tr><tr><td>الثلاثاء</td><td>8/19</td><td>م.مختبر/ زهراء عادل غانم</td><td>م.مختبر/ زهراء عادل غانم</td><td>تقني طبي/اعلي سعد عزيز</td></tr><tr><td>الاربعاء</td><td>8/20</td><td>م.مختبر/ زهراء عادل غانم, م.مختبر/ باسم نجيل</td><td>م.مختبر/ زهراء عادل غانم, م.مختبر/ باسم نجيل</td><td>تقني طبي/اعلي سعد عزيز</td></tr><tr><td>الخميس</td><td>8/21</td><td>م.مختبر/ باسم نجيل</td><td>م.مختبر/ باسم نجيل</td><td>م.مختبر/ محمد عبد الزهرة مطشر</td></tr><tr><td>الجمعة</td><td>8/22</td><td>م.مختبر/ زينب شمس الدين عبدالله م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ زينب شمس الدين عبدالله م.مختبر/ زينب محمد سالم</td><td>تقني طبي/اعلي سعد عزيز</td></tr><tr><td>السبت</td><td>8/23</td><td>م.مختبر/ زينب شمس الدين عبدالله م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ زينب شمس الدين عبدالله م.مختبر/ زينب محمد سالم</td><td>تقني طبي/ علاء كاظم مكلف</td></tr><tr><td>الاحد</td><td>8/24</td><td>م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ محمد عبد الزهرة مطشر</td></tr><tr><td>الاثنين</td><td>8/25</td><td>م.مختبر/ زهراء عادل غانم, م.مختبر/ باسم نجيل</td><td>م.مختبر/ باسم نجيل</td><td>تقني طبي/ علاء كاظم مكلف</td></tr><tr><td>الثلاثاء</td><td>8/26</td><td>م.مختبر/ زهراء عادل غانم</td><td>م.مختبر/ زهراء عادل غانم تقني طبي/ علاء كاظم مكلف</td><td>تقني طبي/اعلي سعد عزيز</td></tr><tr><td>الاربعاء</td><td>8/27</td><td>م.مختبر/ زهراء عادل غانم, م.مختبر/ باسم نجيل</td><td>م.مختبر/ زهراء عادل غانم, م.مختبر/ باسم نجيل</td><td>م.مختبر/ محمد عبد الزهرة مطشر</td></tr><tr><td>الخميس</td><td>8/28</td><td>م.مختبر/ باسم نجيل + تقني طبي/اعلي سعد عزيز</td><td>م.مختبر/ باسم نجيل</td><td>تقني طبي/ علاء كاظم مكلف</td></tr><tr><td>الجمعة</td><td>8/29</td><td>م.مختبر/ زينب شمس الدين عبدالله</td><td>م.مختبر/ زينب شمس الدين عبدالله</td><td>تقني طبي/ علاء كاظم مكلف</td></tr><tr><td>السبت</td><td>8/30</td><td>م.مختبر/ زينب شمس الدين عبدالله</td><td>م.مختبر/ زينب شمس الدين عبدالله م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ محمد عبد الزهرة مطشر</td></tr><tr><td>الاحد</td><td>8/31</td><td>م.مختبر/ زينب شمس الدين عبدالله م.مختبر/ زينب محمد سالم</td><td>م.مختبر/ زينب محمد سالم</td><td>تقني طبي/اعلي سعد عزيز</td></tr></tbody></table>
+        <table id="transport-data"><tbody><tr><td>السبت</td><td>1/8</td><td>ر.س محمد عبد الرضا حبيب</td><td>ر.س علي عبود فنجان</td><td>ر.س محمد عبد الكريم</td><td>فورد</td><td>م/ رعد علي محمد</td></tr><tr><td>الجمعة</td><td>2/8</td><td>ر.س محمد عبد الرضا حبيب</td><td>ر.س علي عبود فنجان</td><td>ر.س محمد عبد الكريم</td><td>فورد</td><td>م/ ستار جبار عبيس</td></tr><tr><td>الاحد</td><td>3/8</td><td>ر.س احمد عبد الرضا عبود</td><td>ر.س سلام سعدون جبر</td><td>سائق/حازم حمادي علي</td><td>فورد</td><td>م/ حيدر عبد ناصر</td></tr><tr><td>الاثنين</td><td>4/8</td><td>ر.س كرار سالم حسين</td><td>سائق / صالح مهدي</td><td>سائق/علي كريم سلطان</td><td>فورد</td><td>م/ محسن عبد الوهاب عبود</td></tr><tr><td>الثلاثاء</td><td>5/8</td><td>ر.س محمد عبد الرضا حبيب</td><td>ر.س علي عبود فنجان</td><td>ر.س/ اسعد كاظم عبدالكريم</td><td>فورد</td><td>م/ رعد علي محمد</td></tr><tr><td>الاربعاء</td><td>6/8</td><td>ر.س محمد كاظم مطير</td><td>ر.س علي عبد الخالق عاشور</td><td></td><td>فورد</td><td>م/ ستار جبار عبيس</td></tr><tr><td>الخميس</td><td>7/8</td><td>ر.س احمد عبد الرضا عبود</td><td>ر.س سلام سعدون جبر</td><td>سائق/حازم حمادي علي</td><td>فورد</td><td>م/ حيدر عبد ناصر</td></tr><tr><td>الجمعة</td><td>8/8</td><td>ر.س كرار سالم حسين</td><td>سائق / صالح مهدي</td><td>سائق/علي كريم سلطان</td><td>فورد</td><td>م/ محسن عبد الوهاب عبود</td></tr><tr><td>السبت</td><td>9/8</td><td>ر.س محمد عبد الرضا حبيب</td><td>ر.س علي عبود فنجان</td><td>ر.س/ اسعد كاظم عبدالكريم</td><td>فورد</td><td>م/ رعد علي محمد</td></tr><tr><td>الاحد</td><td>10/8</td><td>ر.س محمد كاظم مطير</td><td>ر.س علي عبد الخالق عاشور</td><td></td><td>فورد</td><td>م/ ستار جبار عبيس</td></tr><tr><td>الاثنين</td><td>11/8</td><td>ر.س احمد عبد الرضا عبود</td><td>ر.س سلام سعدون جبر</td><td>سائق/حازم حمادي علي</td><td>فورد</td><td>م/ حيدر عبد ناصر</td></tr><tr><td>الثلاثاء</td><td>12/8</td><td>ر.с كرار سالم حسين</td><td>سائق / صالح مهدي</td><td>سائق/علي كريم سلطان</td><td>فورد</td><td>م/ محسن عبد الوهاب عبود</td></tr><tr><td>الاربعاء</td><td>8/13</td><td>ر.س محمد عبد الرضا حبيب</td><td>ر.س علي عبود فنجان</td><td>ر.س/ اسعد كاظم عبدالكريم</td><td>فورد</td><td>م/ رعد علي محمد</td></tr><tr><td>الخميس</td><td>8/14</td><td>ر.س محمد كاظم مطير</td><td>ر.س علي عبد الخالق عاشور</td><td></td><td>فورد</td><td>م/ ستار جبار عبيس</td></tr><tr><td>الجمعة</td><td>8/15</td><td>ر.س احمد عبد الرضا عبود</td><td>ر.س سلام سعدون جبر</td><td>سائق/حازم حمادي علي</td><td>فورد</td><td>م/ حيدر عبد ناصر</td></tr><tr><td>السبت</td><td>8/16</td><td>ر.س كرار سالم حسين</td><td>سائق / صالح مهدي</td><td>سائق/علي كريم سلطان</td><td>فورد</td><td>م/ محسن عبد الوهاب عبود</td></tr><tr><td>الاحد</td><td>8/17</td><td>ر.س محمد عبد الرضا حبيب</td><td>ر.س علي عبود فنجان</td><td>ر.س/ اسعد كاظم عبدالكريم</td><td>فورد</td><td>م/ رعد علي محمد</td></tr><tr><td>الاثنين</td><td>8/18</td><td>ر.س محمد كاظم مطير</td><td>ر.س علي عبد الخالق عاشور</td><td></td><td>فورد</td><td>م/ ستار جبار عبيس</td></tr><tr><td>الثلاثاء</td><td>8/19</td><td>ر.س احمد عبد الرضا عبود</td><td>ر.س سلام سعدون جبر</td><td>سائق/حازم حمادي علي</td><td>فورد</td><td>م/ حيدر عبد ناصر</td></tr><tr><td>الاربعاء</td><td>8/20</td><td>ر.س كرار سالم حسين</td><td>سائق / صالح مهدي</td><td>سائق/علي كريم سلطان</td><td>فورد</td><td>م/ محسن عبد الوهاب عبود</td></tr><tr><td>الخميس</td><td>8/21</td><td>ر.س محمد عبد الرضا حبيب</td><td>ر.س علي عبود فنجان</td><td>ر.س/ اسعد كاظم عبدالكريم</td><td>فورد</td><td>م/ رعد علي محمد</td></tr><tr><td>الجمعة</td><td>8/22</td><td>ر.س محمد كاظم مطير</td><td>ر.س علي عبد الخالق عاشور</td><td></td><td>فورد</td><td>م/ ستار جبار عبيس</td></tr><tr><td>السبت</td><td>8/23</td><td>ر.س احمد عبد الرضا عبود</td><td>ر.س سلام سعدون جبر</td><td>سائق/حازم حمادي علي</td><td>فورد</td><td>م/ حيدر عبد ناصر</td></tr><tr><td>الاحد</td><td>8/24</td><td>ر.س كرار سالم حسين</td><td>سائق / صالح مهدي</td><td>سائق/علي كريم سلطان</td><td>فورد</td><td>م/ محسن عبد الوهاب عبود</td></tr><tr><td>الاثنين</td><td>8/25</td><td>ر.س محمد عبد الرضا حبيب</td><td>ر.س علي عبود فنجان</td><td>ر.س/ اسعد كاظم عبدالكريم</td><td>فورد</td><td>م/ رعد علي محمد</td></tr><tr><td>الثلاثاء</td><td>8/26</td><td>ر.س محمد كاظم مطير</td><td>ر.س علي عبد الخالق عاشور</td><td></td><td>فورد</td><td>م/ ستار جبار عبيس</td></tr><tr><td>الاربعاء</td><td>8/27</td><td>ر.س احمد عبد الرضا عبود</td><td>ر.س سلام سعدون جبر</td><td>سائق/حازم حمادي علي</td><td>فورد</td><td>م/ حيدر عبد ناصر</td></tr><tr><td>الخميس</td><td>8/28</td><td>ر.س كرار سالم حسين</td><td>سائق / صالح مهدي</td><td>سائق/علي كريم سلطان</td><td>فورد</td><td>م/ محسن عبد الوهاب عبود</td></tr><tr><td>الجمعة</td><td>8/29</td><td>ر.س محمد عبد الرضا حبيب</td><td>ر.س علي عبود فنجان</td><td>ر.س/ اسعد كاظم عبدالكريم</td><td>فورد</td><td>م/ رعد علي محمد</td></tr><tr><td>السبت</td><td>8/30</td><td>ر.س محمد كاظم مطير</td><td>ر.س علي عبد الخالق عاشور</td><td></td><td>فورد</td><td>م/ ستار جبار عبيس</td></tr><tr><td>الاحد</td><td>8/31</td><td>ر.س احمد عبد الرضا عبود</td><td>ر.س سلام سعدون جبر</td><td>سائق/حازم حمادي علي</td><td>فورد</td><td>م/ حيدر عبد ناصر</td></tr></tbody></table>
+    </div>
+
+    <div class="wrapper">
+        <div class="view-nav">
+            <button class="view-button active" data-view="doctors">الأطباء</button>
+            <button class="view-button" data-view="radiology">الأشعة</button>
+            <button class="view-button" data-view="nurses">الممرضين</button>
+            <button class="view-button" data-view="admin">المعاون الإداري</button>
+            <button class="view-button" data-view="pharmacy">الصيدلية</button>
+            <button class="view-button" data-view="lab">المختبر</button>
+            <button class="view-button" data-view="transport">وحدة السير</button>
+        </div>
+
+        <div class="date-nav">
+            <button class="nav-button" data-day-offset="-1">أمس</button>
+            <button class="nav-button" data-day-offset="0">اليوم</button>
+            <button class="nav-button" data-day-offset="1">غدًا</button>
+        </div>
+
+        <div class="header">
+            <h1 id="main-header">الأطباء الخفر</h1>
+            <h2 id="current-date"></h2>
+        </div>
+
+        <div class="display-container">
+            <div class="card doctors-card">
+                <h3>قسم الطوارئ 🩺</h3>
+                <p><strong>الخفارة الصباحية:</strong> <span id="emergency-morning">...</span></p>
+                <p><strong>الخفارة المسائية:</strong> <span id="emergency-evening">...</span></p>
+            </div>
+            <div class="card radiology-card">
+                <h3>قسم أشعة الطوارئ ☢️</h3>
+                <p><strong>الدوام الصباحي (8ص - 2م):</strong> <span id="radiology-morning">...</span></p>
+                <p><strong>الدوام المسائي (2م - 8م):</strong> <span id="radiology-evening">...</span></p>
+                <p><strong>الدوام الليلي (8م - 8ص):</strong> <span id="radiology-night">...</span></p>
+            </div>
+            <div class="card nurses-card">
+                <h3>قسم التمريض 🩹</h3>
+                <p><strong>الدوام الصباحي (8ص - 2م):</strong> <span id="nurses-morning">...</span></p>
+                <p><strong>الدوام المسائي (2م - 8م):</strong> <span id="nurses-evening">...</span></p>
+                <p><strong>الدوام الليلي (8م - 8ص):</strong> <span id="nurses-night">...</span></p>
+            </div>
+            <div class="card admin-card">
+                <h3>المعاون الإداري الخافر 💼</h3>
+                <p><strong>الاسم:</strong> <span id="admin-name">...</span></p>
+                <p><strong>العنوان الوظيفي:</strong> <span id="admin-title">...</span></p>
+                <p><strong>رقم الهاتف:</strong> <span id="admin-phone">...</span></p>
+            </div>
+            <div class="card pharmacy-card">
+                <h3>صيدلية الطوارئ 💊</h3>
+                <p><strong>الدوام الصباحي (8ص - 2م):</strong> <span id="pharmacy-morning">...</span></p>
+                <p><strong>الدوام المسائي (2م - 8م):</strong> <span id="pharmacy-evening">...</span></p>
+                <p><strong>الدوام الليلي (8م - 8ص):</strong> <span id="pharmacy-night">...</span></p>
+            </div>
+            <div class="card lab-card">
+                <h3>مختبر الطوارئ 🔬</h3>
+                <p><strong>الدوام الصباحي (8ص - 2م):</strong> <span id="lab-morning">...</span></p>
+                <p><strong>الدوام المسائي (2م - 8م):</strong> <span id="lab-evening">...</span></p>
+                <p><strong>الدوام الليلي (8م - 8ص):</strong> <span id="lab-night">...</span></p>
+            </div>
+            <div class="card transport-card">
+                <h3>خفارة وحدة السير 🚑</h3>
+                <p><strong>السائق الأول:</strong> <span id="driver-1">...</span></p>
+                <p><strong>السائق الثاني:</strong> <span id="driver-2">...</span></p>
+                <p><strong>السائق الثالث:</strong> <span id="driver-3">...</span></p>
+                <p><strong>المسعف:</strong> <span id="paramedic-name">...</span></p>
+                <p><strong>نوع الإسعاف:</strong> <span id="ambulance-type">...</span></p>
+            </div>
+        </div>
+
+        <div class="progress-bar-container">
+            <div id="progressBar" class="progress-bar"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- Element Selectors ---
+            const viewButtons = document.querySelectorAll('.view-button');
+            const dateNavButtons = document.querySelectorAll('.nav-button');
+            const dateDisplay = document.getElementById('current-date');
+            const mainHeader = document.getElementById('main-header');
+            const progressBar = document.getElementById('progressBar');
+            const allCards = {
+                doctors: document.querySelector('.doctors-card'),
+                radiology: document.querySelector('.radiology-card'),
+                nurses: document.querySelector('.nurses-card'),
+                admin: document.querySelector('.admin-card'),
+                pharmacy: document.querySelector('.pharmacy-card'),
+                lab: document.querySelector('.lab-card'),
+                transport: document.querySelector('.transport-card')
+            };
+
+            // --- State Variables ---
+            let currentView = 'doctors';
+            let currentDateOffset = 0;
+            let currentDayIndex = 1;
+            let currentViewIndex = 0;
+            let slideshowInterval;
+            const SLIDE_DURATION = 5000;
+
+            const arabicMonths = {
+                'يناير': 1, 'فبراير': 2, 'مارس': 3, 'أبريل': 4, 'مايو': 5, 'يونيو': 6,
+                'يوليو': 7, 'أغسطس': 8, 'سبتمبر': 9, 'أكتوبر': 10, 'نوفمبر': 11, 'ديسمبر': 12
+            };
+
+            // --- Functions ---
+            function parseDateFromCell(dateString) {
+                const cleanedString = dateString.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+                
+                for (const monthName in arabicMonths) {
+                    if (cleanedString.includes(monthName)) {
+                        const day = parseInt(cleanedString.replace(monthName, '').replace(/[-/]/g, '').trim());
+                        return { day: day, month: arabicMonths[monthName] };
+                    }
+                }
+                
+                const parts = cleanedString.split(/[-/]/);
+                if (parts.length >= 2) {
+                    const part1 = parseInt(parts[0]);
+                    const part2 = parseInt(parts[1]);
+                    return part1 > 12 ? { day: part1, month: part2 } : { day: part2, month: part1 };
+                }
+                return null;
+            }
+            
+            function findTransportStaff(targetDate) {
+                const table = document.querySelector('#transport-data tbody');
+                const defaults = { driver1: 'لا توجد خفارة', driver2: '', driver3: '', paramedic: '', ambulance: '' };
+                if (!table || table.rows.length === 0) return defaults;
+                for (const row of table.rows) {
+                    const dateInfo = parseDateFromCell(row.cells[1].textContent.trim());
+                    if (dateInfo && dateInfo.day === targetDate.getDate() && dateInfo.month === targetDate.getMonth() + 1) {
+                        return {
+                            driver1: row.cells[2].textContent.trim(),
+                            driver2: row.cells[3].textContent.trim(),
+                            driver3: row.cells[4].textContent.trim(),
+                            ambulance: row.cells[5].textContent.trim(),
+                            paramedic: row.cells[6].textContent.trim()
+                        };
+                    }
+                }
+                return defaults;
+            }
+
+            function findStaff(targetDate, department, isSinglePerson = false) {
+                const table = document.querySelector(`#${department}-data tbody`);
+                const defaultSingle = { name: 'لا توجد خفارة', title: 'لا يوجد', phone: 'لا يوجد' };
+                const defaultShifts = { morning: 'لا توجد خفارة', evening: 'لا توجد خفارة', night: 'لا توجد خفارة' };
+
+                if (!table || table.rows.length === 0) return isSinglePerson ? defaultSingle : defaultShifts;
+
+                for (const row of table.rows) {
+                    const dateInfo = parseDateFromCell(row.cells[1].textContent.trim());
+                    if (dateInfo && dateInfo.day === targetDate.getDate() && dateInfo.month === targetDate.getMonth() + 1) {
+                        if (isSinglePerson) {
+                            return { name: row.cells[2].textContent.trim(), title: row.cells[3].textContent.trim(), phone: row.cells[4].textContent.trim() };
+                        } else {
+                             const nightShift = row.cells[4] ? row.cells[4].textContent.trim() : 'لا يوجد';
+                            return { morning: row.cells[2].textContent.trim(), evening: row.cells[3].textContent.trim(), night: nightShift };
+                        }
+                    }
+                }
+                return isSinglePerson ? defaultSingle : defaultShifts;
+            }
+            
+            function setButtonDates() {
+                const today = new Date();
+                dateNavButtons.forEach(button => {
+                    const offset = parseInt(button.dataset.dayOffset, 10);
+                    const targetDate = new Date();
+                    targetDate.setDate(today.getDate() + offset);
+                    const dayName = targetDate.toLocaleDateString('ar-IQ-u-nu-latn', { weekday: 'long' });
+                    const dayNumber = targetDate.toLocaleDateString('ar-IQ-u-nu-latn', { day: 'numeric' });
+                    const originalText = button.textContent;
+                    button.innerHTML = `${originalText}<br><small style="font-weight: 400; line-height: 1.3;">(${dayName} ${dayNumber})</small>`;
+                });
+            }
+
+            function startSlideshow() {
+                clearInterval(slideshowInterval);
+                progressBar.style.animation = 'none';
+                void progressBar.offsetWidth;
+                progressBar.style.animation = `progress-animation ${SLIDE_DURATION / 1000}s linear forwards`;
+                slideshowInterval = setInterval(() => {
+                    const nextDayIndex = (currentDayIndex + 1) % dateNavButtons.length;
+                    if (nextDayIndex < currentDayIndex) { 
+                        currentViewIndex = (currentViewIndex + 1) % viewButtons.length;
+                        viewButtons[currentViewIndex].click(); 
+                    } else {
+                        dateNavButtons[nextDayIndex].click();
+                    }
+                }, SLIDE_DURATION);
+            }
+
+            function updateDisplay() {
+                const visibleContent = document.querySelectorAll('.card.visible p');
+                visibleContent.forEach(p => p.classList.add('content-exit'));
+                setTimeout(() => {
+                    const targetDate = new Date();
+                    targetDate.setDate(new Date().getDate() + currentDateOffset);
+                    document.querySelectorAll('.card').forEach(card => card.classList.remove('visible'));
+                    const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                    dateDisplay.textContent = targetDate.toLocaleDateString('ar-IQ-u-nu-latn', dateOptions);
+                    
+                    const viewHandlers = {
+                        'doctors': () => {
+                            mainHeader.textContent = 'الأطباء الخفر';
+                            const emergencyStaff = findStaff(targetDate, 'emergency');
+                            document.getElementById('emergency-morning').textContent = emergencyStaff.morning;
+                            document.getElementById('emergency-evening').textContent = emergencyStaff.evening;
+                            allCards.doctors.classList.add('visible');
+                        },
+                        'radiology': () => {
+                            mainHeader.textContent = 'خفارة قسم الأشعة';
+                            const staff = findStaff(targetDate, 'radiology');
+                            document.getElementById('radiology-morning').textContent = staff.morning;
+                            document.getElementById('radiology-evening').textContent = staff.evening;
+                            document.getElementById('radiology-night').textContent = staff.night;
+                            allCards.radiology.classList.add('visible');
+                        },
+                        'nurses': () => {
+                            mainHeader.textContent = 'خفارة قسم التمريض';
+                            const staff = findStaff(targetDate, 'nurses');
+                            document.getElementById('nurses-morning').textContent = staff.morning;
+                            document.getElementById('nurses-evening').textContent = staff.evening;
+                            document.getElementById('nurses-night').textContent = staff.night;
+                            allCards.nurses.classList.add('visible');
+                        },
+                        'admin': () => {
+                            mainHeader.textContent = 'المعاون الإداري الخافر';
+                            const staff = findStaff(targetDate, 'admin', true);
+                            document.getElementById('admin-name').textContent = staff.name;
+                            document.getElementById('admin-title').textContent = staff.title;
+                            document.getElementById('admin-phone').textContent = staff.phone;
+                            allCards.admin.classList.add('visible');
+                        },
+                        'pharmacy': () => {
+                            mainHeader.textContent = 'خفارة صيدلية الطوارئ';
+                            const staff = findStaff(targetDate, 'pharmacy');
+                            document.getElementById('pharmacy-morning').textContent = staff.morning;
+                            document.getElementById('pharmacy-evening').textContent = staff.evening;
+                            document.getElementById('pharmacy-night').textContent = staff.night;
+                            allCards.pharmacy.classList.add('visible');
+                        },
+                        'lab': () => {
+                            mainHeader.textContent = 'خفارة المختبر';
+                            const staff = findStaff(targetDate, 'lab');
+                            document.getElementById('lab-morning').textContent = staff.morning;
+                            document.getElementById('lab-evening').textContent = staff.evening;
+                            document.getElementById('lab-night').textContent = staff.night;
+                            allCards.lab.classList.add('visible');
+                        },
+                        'transport': () => {
+                            mainHeader.textContent = 'خفارة وحدة السير';
+                            const staff = findTransportStaff(targetDate);
+                            document.getElementById('driver-1').textContent = staff.driver1;
+                            document.getElementById('driver-2').textContent = staff.driver2;
+                            document.getElementById('driver-3').textContent = staff.driver3;
+                            document.getElementById('paramedic-name').textContent = staff.paramedic;
+                            document.getElementById('ambulance-type').textContent = staff.ambulance;
+                            allCards.transport.classList.add('visible');
+                        }
+                    };
+
+                    if(viewHandlers[currentView]) {
+                        viewHandlers[currentView]();
+                    }
+
+                    const newVisibleContent = document.querySelectorAll('.card.visible p');
+                    newVisibleContent.forEach(p => p.classList.remove('content-exit'));
+                }, 300);
+            }
+
+            // --- Event Listeners ---
+            viewButtons.forEach((button, index) => {
+                button.addEventListener('click', () => {
+                    if (currentView === button.dataset.view && slideshowInterval) return;
+                    viewButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    currentViewIndex = index;
+                    currentView = button.dataset.view;
+                    currentDayIndex = 1;
+                    dateNavButtons.forEach(btn => btn.classList.remove('active'));
+                    dateNavButtons[1].classList.add('active');
+                    currentDateOffset = parseInt(dateNavButtons[1].dataset.dayOffset, 10);
+                    updateDisplay();
+                    startSlideshow();
+                });
+            });
+
+            dateNavButtons.forEach((button, index) => {
+                button.addEventListener('click', () => {
+                    dateNavButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    currentDayIndex = index;
+                    currentDateOffset = parseInt(button.dataset.dayOffset, 10);
+                    updateDisplay();
+                    startSlideshow();
+                });
+            });
+
+            // --- Initial Load ---
+            function initialLoad() {
+                setButtonDates();
+                viewButtons[0].click();
+            }
+
+            initialLoad();
+        });
+    </script>
+</body>
+</html>
